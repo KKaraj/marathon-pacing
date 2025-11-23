@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Marathon Pacing Strategy Solver</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container { max-width: 1200px; margin: 0 auto; }
+        
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .subtitle {
+            color: rgba(255,255,255,0.9);
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+        
+        .controls {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        
+        select, button {
+            padding: 12px 24px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        
+        select { background: #f0f0f0; border: 2px solid #ddd; }
+        
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+        
+        .stat-label { color: #666; font-size: 14px; margin-bottom: 8px; }
+        .stat-value { font-size: 32px; font-weight: bold; color: #667eea; }
+        
+        .course-container, .runner-container, .solution-container {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+        }
+        
+        h2 { color: #333; margin-bottom: 20px; font-size: 1.5em; }
+        
+        .course { display: flex; gap: 3px; margin-bottom: 15px; }
+        
+        .segment {
+            flex: 1;
+            height: 60px;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: bold;
+            transition: all 0.3s;
+            position: relative;
+        }
+        
+        .segment.flat { background: #86efac; }
+        .segment.uphill { background: #fca5a5; }
+        .segment.downhill { background: #93c5fd; }
+        
+        .segment.current {
+            transform: scale(1.15);
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.8);
+            border: 3px solid #fbbf24;
+            z-index: 10;
+        }
+        
+        .segment.completed { opacity: 0.4; }
+        
+        .runner-icon {
+            position: absolute;
+            top: -30px;
+            font-size: 24px;
+            animation: bounce 0.5s infinite;
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .legend { display: flex; gap: 20px; margin-top: 15px; flex-wrap: wrap; }
+        .legend-item { display: flex; align-items: center; gap: 8px; }
+        .legend-box { width: 25px; height: 25px; border-radius: 4px; }
+        
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #e5e7eb;
+            border-radius: 15px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s;
+        }
+        
+        .stamina-bar {
+            background: linear-gradient(90deg, #ef4444 0%, #fbbf24 50%, #22c55e 100%);
+        }
+        
+        .solution-path { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 15px; }
+        
+        .pace-badge {
+            padding: 8px 16px;
+            border-radius: 20px;
+            color: white;
+            font-weight: bold;
+            font-size: 13px;
+        }
+        
+        .pace-SLOW { background: #22c55e; }
+        .pace-NORMAL { background: #f59e0b; }
+        .pace-FAST { background: #ef4444; }
+        
+        .final-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .final-stat { padding: 15px; border-radius: 10px; text-align: center; }
+        .final-stat-label { font-size: 13px; color: #666; margin-bottom: 5px; }
+        .final-stat-value { font-size: 24px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏃 Marathon Pacing Strategy Solver</h1>
+        <p class="subtitle">AI Assignment - Search Algorithms</p>
+
+        <!-- Controls -->
+        <div class="controls">
+            <div>
+                <label style="margin-right: 10px; font-weight: 600;">Algorithm:</label>
+                <select id="algorithmSelect">
+                    <option value="ucs">Uniform Cost Search (UCS)</option>
+                    <option value="astar">A* Search</option>
+                </select>
+            </div>
+            <button id="runBtn" onclick="runAlgorithm()">▶ Run Algorithm</button>
+            <button onclick="resetAll()" style="background: #ef4444;">↻ Reset</button>
+        </div>
+
+        <!-- Statistics -->
+        <div class="stats" id="statsContainer" style="display: none;">
+            <div class="stat-card">
+                <div class="stat-label">Current Segment</div>
+                <div class="stat-value" id="currentSegment">0 / 20</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Nodes Expanded</div>
+                <div class="stat-value" id="nodesExpanded">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Current Time</div>
+                <div class="stat-value" id="currentTime">0 min</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Stamina</div>
+                <div class="stat-value" id="currentStamina">100</div>
+            </div>
+        </div>
+
+        <!-- Course Terrain -->
+        <div class="course-container">
+            <h2>📍 Course Terrain</h2>
+            <div class="course" id="courseDisplay"></div>
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-box" style="background: #86efac;"></div>
+                    <span>Flat</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-box" style="background: #fca5a5;"></div>
+                    <span>Uphill</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-box" style="background: #93c5fd;"></div>
+                    <span>Downhill</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Runner Status -->
+        <div class="runner-container" id="runnerContainer" style="display: none;">
+            <h2>🏃 Runner Status</h2>
+            <div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                    <span style="font-weight: 600;">Stamina</span>
+                    <span id="staminaText">100 / 100</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill stamina-bar" id="staminaBar" style="width: 100%;"></div>
+                </div>
+            </div>
+            <div style="margin-top: 20px;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                    <span style="font-weight: 600;">Progress</span>
+                    <span id="progressText">0 / 20 segments</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressBar" style="width: 0%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Solution Display -->
+        <div class="solution-container" id="solutionContainer" style="display: none;">
+            <h2>✅ Optimal Solution Found!</h2>
+            <div class="final-stats">
+                <div class="final-stat" style="background: #dcfce7;">
+                    <div class="final-stat-label">Total Time</div>
+                    <div class="final-stat-value" style="color: #16a34a;" id="finalTime">0 min</div>
+                </div>
+                <div class="final-stat" style="background: #dbeafe;">
+                    <div class="final-stat-label">Nodes Expanded</div>
+                    <div class="final-stat-value" style="color: #2563eb;" id="finalNodes">0</div>
+                </div>
+                <div class="final-stat" style="background: #fef3c7;">
+                    <div class="final-stat-label">Final Stamina</div>
+                    <div class="final-stat-value" style="color: #ca8a04;" id="finalStamina">0</div>
+                </div>
+                <div class="final-stat" style="background: #f3e8ff;">
+                    <div class="final-stat-label">Algorithm</div>
+                    <div class="final-stat-value" style="color: #9333ea;" id="finalAlgorithm">-</div>
+                </div>
+            </div>
+            <h3 style="margin-top: 25px; color: #666;">Pace Strategy:</h3>
+            <div class="solution-path" id="solutionPath"></div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const TOTAL_SEGMENTS = 20;
+        const INITIAL_STAMINA = 100;
+        let course = [];
+        let isRunning = false;
+
+        // Generate random course
+        function generateCourse() {
+            const terrains = ['flat', 'uphill', 'downhill'];
+            course = [];
+            for (let i = 0; i < TOTAL_SEGMENTS; i++) {
+                course.push({
+                    segment: i,
+                    terrain: terrains[Math.floor(Math.random() * 3)]
+                });
+            }
+            displayCourse();
+        }
+
+        // Display course on page
+        function displayCourse() {
+            const courseDiv = document.getElementById('courseDisplay');
+            courseDiv.innerHTML = '';
+            course.forEach((seg, idx) => {
+                const div = document.createElement('div');
+                div.className = `segment ${seg.terrain}`;
+                div.id = `seg-${idx}`;
+                div.textContent = idx;
+                courseDiv.appendChild(div);
+            });
+        }
+
+        // Get stamina cost based on pace and terrain
+        function getStaminaCost(pace, terrain) {
+            const costs = {
+                flat: { SLOW: 2, NORMAL: 3, FAST: 5 },
+                uphill: { SLOW: 4, NORMAL: 6, FAST: 10 },
+                downhill: { SLOW: 1, NORMAL: 2, FAST: 3 }
+            };
+            return costs[terrain][pace];
+        }
+
+        // Get time cost based on pace
+        function getTimeCost(pace) {
+            const times = { SLOW: 7, NORMAL: 5, FAST: 3 };
+            return times[pace];
+        }
+
+        // Heuristic function for A*
+        function heuristic(segment) {
+            return (TOTAL_SEGMENTS - segment) * 3;
+        }
+
+        // State class representing a point in the search
+        class State {
+            constructor(segment, stamina, time, path = []) {
+                this.segment = segment;
+                this.stamina = stamina;
+                this.time = time;
+                this.path = path;
+            }
+
+            key() {
+                return `${this.segment}-${this.stamina}`;
+            }
+
+            isGoal() {
+                return this.segment >= TOTAL_SEGMENTS;
+            }
+
+            getSuccessors() {
+                if (this.isGoal()) return [];
+                const successors = [];
+                const terrain = course[this.segment].terrain;
+                
+                ['SLOW', 'NORMAL', 'FAST'].forEach(pace => {
+                    const staminaCost = getStaminaCost(pace, terrain);
+                    const timeCost = getTimeCost(pace);
+                    const newStamina = this.stamina - staminaCost;
+                    
+                    if (newStamina >= 0) {
+                        successors.push(new State(
+                            this.segment + 1,
+                            newStamina,
+                            this.time + timeCost,
+                            [...this.path, { segment: this.segment, pace, terrain }]
+                        ));
+                    }
+                });
+                
+                return successors;
+            }
+        }
+
+        // Uniform Cost Search algorithm
+        async function uniformCostSearch() {
+            const start = new State(0, INITIAL_STAMINA, 0);
+            const frontier = [{ state: start, priority: 0 }];
+            const visited = new Set();
+            let nodesExpanded = 0;
+
+            while (frontier.length > 0) {
+                frontier.sort((a, b) => a.priority - b.priority);
+                const { state } = frontier.shift();
+
+                if (visited.has(state.key())) continue;
+                visited.add(state.key());
+                nodesExpanded++;
+
+                await visualizeStep(state, nodesExpanded);
+
+                if (state.isGoal()) {
+                    return { solution: state, nodesExpanded };
+                }
+
+                state.getSuccessors().forEach(successor => {
+                    if (!visited.has(successor.key())) {
+                        frontier.push({ state: successor, priority: successor.time });
+                    }
+                });
+            }
+            return null;
+        }
+
+        // A* Search algorithm
+        async function aStarSearch() {
+            const start = new State(0, INITIAL_STAMINA, 0);
+            const frontier = [{ state: start, priority: heuristic(0) }];
+            const visited = new Set();
+            let nodesExpanded = 0;
+
+            while (frontier.length > 0) {
+                frontier.sort((a, b) => a.priority - b.priority);
+                const { state } = frontier.shift();
+
+                if (visited.has(state.key())) continue;
+                visited.add(state.key());
+                nodesExpanded++;
+
+                await visualizeStep(state, nodesExpanded);
+
+                if (state.isGoal()) {
+                    return { solution: state, nodesExpanded };
+                }
+
+                state.getSuccessors().forEach(successor => {
+                    if (!visited.has(successor.key())) {
+                        const f = successor.time + heuristic(successor.segment);
+                        frontier.push({ state: successor, priority: f });
+                    }
+                });
+            }
+            return null;
+        }
+
+        // Visualize current step
+        async function visualizeStep(state, nodesExpanded) {
+            document.getElementById('currentSegment').textContent = `${state.segment} / ${TOTAL_SEGMENTS}`;
+            document.getElementById('nodesExpanded').textContent = nodesExpanded;
+            document.getElementById('currentTime').textContent = `${state.time} min`;
+            document.getElementById('currentStamina').textContent = state.stamina;
+
+            document.getElementById('staminaText').textContent = `${state.stamina} / ${INITIAL_STAMINA}`;
+            document.getElementById('staminaBar').style.width = `${(state.stamina / INITIAL_STAMINA) * 100}%`;
+            
+            document.getElementById('progressText').textContent = `${state.segment} / ${TOTAL_SEGMENTS} segments`;
+            document.getElementById('progressBar').style.width = `${(state.segment / TOTAL_SEGMENTS) * 100}%`;
+
+            for (let i = 0; i < TOTAL_SEGMENTS; i++) {
+                const seg = document.getElementById(`seg-${i}`);
+                seg.classList.remove('current', 'completed');
+                if (i === state.segment) {
+                    seg.classList.add('current');
+                    seg.innerHTML = `<div class="runner-icon">🏃</div>${i}`;
+                } else if (i < state.segment) {
+                    seg.classList.add('completed');
+                    seg.textContent = i;
+                } else {
+                    seg.textContent = i;
+                }
+            }
+
+            await new Promise(resolve => setTimeout(resolve, 50));
+        }
+
+        // Run selected algorithm
+        async function runAlgorithm() {
+            if (isRunning) return;
+            isRunning = true;
+
+            document.getElementById('runBtn').disabled = true;
+            document.getElementById('statsContainer').style.display = 'grid';
+            document.getElementById('runnerContainer').style.display = 'block';
+            document.getElementById('solutionContainer').style.display = 'none';
+
+            const algorithm = document.getElementById('algorithmSelect').value;
+            const result = algorithm === 'ucs' 
+                ? await uniformCostSearch()
+                : await aStarSearch();
+
+            if (result) {
+                showSolution(result.solution, result.nodesExpanded, algorithm);
+            }
+
+            isRunning = false;
+        }
+
+        // Display final solution
+        function showSolution(solution, nodesExpanded, algorithm) {
+            document.getElementById('solutionContainer').style.display = 'block';
+            document.getElementById('finalTime').textContent = `${solution.time} min`;
+            document.getElementById('finalNodes').textContent = nodesExpanded;
+            document.getElementById('finalStamina').textContent = solution.stamina;
+            document.getElementById('finalAlgorithm').textContent = algorithm.toUpperCase();
+
+            const pathDiv = document.getElementById('solutionPath');
+            pathDiv.innerHTML = '';
+            solution.path.forEach(step => {
+                const badge = document.createElement('div');
+                badge.className = `pace-badge pace-${step.pace}`;
+                badge.textContent = `Seg ${step.segment}: ${step.pace}`;
+                pathDiv.appendChild(badge);
+            });
+        }
+
+        // Reset everything
+        function resetAll() {
+            isRunning = false;
+            document.getElementById('runBtn').disabled = false;
+            document.getElementById('statsContainer').style.display = 'none';
+            document.getElementById('runnerContainer').style.display = 'none';
+            document.getElementById('solutionContainer').style.display = 'none';
+            generateCourse();
+        }
+
+        // Initialize on page load
+        generateCourse();
+    </script>
+</body>
+</html>
